@@ -1,0 +1,15 @@
+{
+  "name": "bitacoras-digitales",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Bitácoras electrónicas para laboratorios de prueba (piloto: área de Residuos)",
+  "workspaces": ["packages/core", "server", "web"],
+  "scripts": {
+    "build": "npm run build -w @bitacoras/core && npm run build -w server && npm run build -w web",
+    "test": "npm test -w @bitacoras/core && npm test -w server",
+    "dev:server": "npm run dev -w server",
+    "dev:web": "npm run dev -w web",
+    "db:migrate": "npm run migrate -w server",
+    "db:seed": "npm run seed -w server"
+  }
+}
