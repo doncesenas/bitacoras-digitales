@@ -3,6 +3,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
+// Las fechas (tipo date) se devuelven como texto AAAA-MM-DD, sin convertir a zona horaria.
+pg.types.setTypeParser(1082, (v: string) => v);
+
 export type Pool = pg.Pool;
 export type Client = pg.PoolClient;
 

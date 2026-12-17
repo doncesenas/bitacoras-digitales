@@ -21,7 +21,7 @@ export const inventarioQuimico: TemplateDef = {
         title: 'Reactivos',
         minRows: 1,
         columns: [
-          { key: 'idRastreo', label: 'ID rastreo', type: 'text', required: true, help: 'Se asigna solo: bitácora-página-consecutivo' },
+          { key: 'idRastreo', label: 'ID rastreo', type: 'text', required: true, help: 'Formato bitácora-página-consecutivo, p. ej. 003-010-01IQ' },
           { key: 'nombre', label: 'Nombre del reactivo', type: 'text', required: true },
           { key: 'fabricante', label: 'Manufacturado por', type: 'text', required: true },
           { key: 'catalogo', label: 'Número de catálogo', type: 'text' },

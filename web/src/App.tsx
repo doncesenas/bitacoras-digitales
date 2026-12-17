@@ -1,0 +1,97 @@
+import { useCallback, useEffect, useState } from 'react';
+import { OfflineError, session, type User } from './api';
+import { PinDialog } from './components/PinDialog';
+import { pendingCaptures, syncPending, type PendingCapture } from './offline';
+import { Home } from './pages/Home';
+import { IntegrityPage } from './pages/IntegrityPage';
+import { LogbookPage } from './pages/LogbookPage';
+import { Login } from './pages/Login';
+import { NewRecord } from './pages/NewRecord';
+import { RecordPage } from './pages/RecordPage';
+import { SearchPage } from './pages/SearchPage';
+import { fmtDateTime, go, useOnline, useRoute } from './router';
+
+const ROLE_LABEL: Record<User['role'], string> = {
+  analista: 'Analista', supervisor: 'Supervisor', calidad: 'Calidad', auditor: 'Auditor', admin: 'Administrador',
+};
+
+export function App() {
+  const [user, setUser] = useState<User | null>(session.user);
+  const route = useRoute();
+  const online = useOnline();
+  const [pending, setPending] = useState<PendingCapture[]>([]);
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const refreshPending = useCallback(() => { pendingCaptures().then(setPending); }, []);
+  useEffect(refreshPending, [refreshPending, route]);
+  useEffect(() => {
+    const on = (e: Event) => {
+      setToast((e as CustomEvent<string>).detail);
+      setTimeout(() => setToast(null), 6000);
+    };
+    window.addEventListener('toast', on);
+    return () => window.removeEventListener('toast', on);
+  }, []);
+
+  if (!user) return <Login onLogin={setUser} />;
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <a className="brand" href="#/"><img src="/icon.svg" alt="" width={28} height={28} /> Bitácoras</a>
+        <nav>
+          <a href="#/" className={route.name === 'home' ? 'active' : ''}>Bitácoras</a>
+          <a href="#/buscar" className={route.name === 'search' ? 'active' : ''}>Buscar</a>
+          <a href="#/integridad" className={route.name === 'integrity' ? 'active' : ''}>Integridad</a>
+        </nav>
+        <div className="who">
+          <span className={`dot ${online ? 'on' : 'off'}`} title={online ? 'En línea' : 'Sin conexión'} />
+          <span>{user.name} · {ROLE_LABEL[user.role]}</span>
+          <button className="link" onClick={() => { session.clear(); setUser(null); go('/'); }}>Salir</button>
+        </div>
+      </header>
+
+      {pending.length > 0 && (
+        <div className="pending-bar">
+          <span>
+            {pending.length} captura{pending.length > 1 ? 's' : ''} guardada{pending.length > 1 ? 's' : ''} en este dispositivo
+            ({pending.map((p) => `${p.logbookCode} ${fmtDateTime(p.deviceTime)}`).join('; ')})
+          </span>
+          <button onClick={() => setSyncing(true)} disabled={!online}>{online ? 'Firmar y enviar' : 'Esperando conexión'}</button>
+        </div>
+      )}
+      {syncing && (
+        <PinDialog
+          title="Enviar capturas pendientes"
+          confirmLabel="Firmar y enviar"
+          error={syncError}
+          onCancel={() => { setSyncing(false); setSyncError(null); }}
+          onConfirm={async (pin) => {
+            try {
+              const r = await syncPending(pin);
+              refreshPending();
+              if (r.errors.length) setSyncError(r.errors.map((e) => `${e.capture.logbookCode}: ${e.message}`).join(' · '));
+              else { setSyncing(false); setToast(`Se enviaron ${r.sent} captura(s).`); }
+            } catch (e) {
+              setSyncError(e instanceof OfflineError ? 'Todavía no hay conexión con el servidor.' : (e as Error).message);
+            }
+          }}
+        >
+          <p>Se firmarán con tu nombre. Cada captura conserva la hora en que la hiciste en el dispositivo.</p>
+        </PinDialog>
+      )}
+
+      <main>
+        {route.name === 'home' && <Home />}
+        {route.name === 'logbook' && <LogbookPage id={route.id} />}
+        {route.name === 'new' && <NewRecord logbookId={route.logbookId} onQueued={refreshPending} />}
+        {route.name === 'record' && <RecordPage id={route.id} />}
+        {route.name === 'search' && <SearchPage />}
+        {route.name === 'integrity' && <IntegrityPage />}
+      </main>
+      {toast && <div className="toast" role="status">{toast}</div>}
+    </div>
+  );
+}
