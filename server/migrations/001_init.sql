@@ -11,7 +11,8 @@
 --   4. Las reglas viven en la base de datos (triggers), no solo en la API, para que
 --      ningún cliente pueda saltárselas.
 
-create extension if not exists pgcrypto;
+-- Solo funciones nativas de PostgreSQL 13+ (gen_random_uuid, sha256): no requiere extensiones,
+-- así funciona igual en un PostgreSQL propio o administrado (Supabase, RDS, etc.).
 
 -- ---------------------------------------------------------------------------
 -- Catálogos
@@ -166,12 +167,12 @@ create function version_hash(
   p_version int, p_kind text, p_data jsonb, p_computed jsonb,
   p_reason text, p_author uuid, p_approver uuid, p_device timestamptz, p_server timestamptz, p_prev text
 ) returns text language sql immutable as $$
-  select encode(digest(concat_ws('|',
+  select encode(sha256(convert_to(concat_ws('|',
     p_org::text, p_seq::text, p_record::text, p_logbook::text, p_folio::text, p_day::text,
     p_version::text, p_kind,
     coalesce(p_data::text, ''), coalesce(p_computed::text, ''), coalesce(p_reason, ''),
     p_author::text, coalesce(p_approver::text, ''), utc_text(p_device), utc_text(p_server), p_prev
-  ), 'sha256'), 'hex')
+  ), 'UTF8')), 'hex')
 $$;
 
 -- ---------------------------------------------------------------------------

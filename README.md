@@ -53,6 +53,20 @@ Usuarios de demostración (PIN `1234`): `ana@demo.lab` (analista), `luis@demo.la
 
 Para producción: `npm run build` y luego `npm start -w server`; el servidor entrega también la app web.
 
+## Usar Supabase como base de datos
+
+Supabase es PostgreSQL administrado: el candado funciona igual. Se usa **solo como base de datos**;
+toda lectura y escritura pasa por el servidor de la app (la migración `002` bloquea la API automática
+de Supabase activando Row Level Security y retirando permisos a `anon` y `authenticated`).
+
+1. Crea el proyecto en Supabase y guarda la contraseña de la base.
+2. En **Connect**, copia la cadena del **Session pooler** (funciona en redes sin IPv6).
+3. En **Project Settings > Database > SSL**, descarga el certificado y guárdalo en `server/`.
+4. Llena `server/.env` con `DATABASE_URL`, `DATABASE_SSL=require` y `DATABASE_SSL_CA` (ver `.env.example`).
+5. `npm run db:seed` crea las tablas y los datos de demostración en Supabase.
+
+No subas `server/.env` a GitHub (ya está en `.gitignore`). Si agregas tablas nuevas, actívales Row Level Security.
+
 ## Pruebas
 
 ```bash
@@ -60,7 +74,7 @@ npm test -w @bitacoras/core
 TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/bitacoras_test npm test -w server
 ```
 
-Las pruebas del servidor **borran y recrean** la base indicada en `TEST_DATABASE_URL`; usa una base exclusiva para pruebas.
+Las pruebas del servidor **borran y recrean** la base indicada en `TEST_DATABASE_URL`; usa una base local exclusiva para pruebas, nunca la de Supabase.
 
 ## Pendiente
 
