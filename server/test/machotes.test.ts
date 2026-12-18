@@ -232,7 +232,7 @@ d('roles, áreas y machotes', () => {
     it('un machote sin área toma la de sus bitácoras al crear una versión nueva', async () => {
       const org = (await pool.query(`select id from organizations limit 1`)).rows[0].id;
       const carla = (await pool.query(`select id from users where email = 'carla@demo.lab'`)).rows[0].id;
-      const def = { ...phResiduos, code: 'PM-VIEJO', version: 1, name: 'Machote viejo' };
+      const def = { ...phResiduos, code: 'PM-VIEJO', version: 1, name: 'Machote viejo', signatures: ['analista', 'supervisor'] };
       const t = (await pool.query(
         `insert into templates (org_id, code, version, name, area, definition, approved_by) values ($1,'PM-VIEJO',1,'Machote viejo','Residuos',$2,$3) returning id`,
         [org, def, carla],
@@ -242,6 +242,10 @@ d('roles, áreas y machotes', () => {
       expect(r.statusCode).toBe(201);
       const d = (await call('diana', 'GET', `/api/template-drafts/${r.json().id}`)).json();
       expect(d.area_id).toBe(residuos);
+      // El puesto "supervisor" de los machotes viejos pasa a "gerente de área" y el borrador ya se puede enviar.
+      expect(d.definition.signatures).toEqual(['analista', 'gerente_area']);
+      expect(d.issues).toEqual([]);
+      expect((await call('diana', 'POST', `/api/template-drafts/${d.id}/submit`)).statusCode).toBe(200);
     });
   });
 });

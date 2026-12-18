@@ -627,11 +627,11 @@ export function TemplateEditor({ value, onChange, codeLocked }: { value: Templat
         <div className="field">
           <span className="label">Firmas que lleva cada registro</span>
           <span className="key-checks">
-            {SIGN_ROLES.map((r) => (
+            {[...SIGN_ROLES, ...(t.signatures ?? []).filter((r) => !SIGN_ROLES.includes(r))].map((r) => (
               <label key={r} className="check">
                 <input type="checkbox" checked={(t.signatures ?? []).includes(r)}
                   onChange={(e) => set({ signatures: e.target.checked ? [...(t.signatures ?? []), r] : (t.signatures ?? []).filter((x) => x !== r) })} />
-                {ROLE_LABEL[r]}
+                {ROLE_LABEL[r] ?? `${r} (puesto que ya no existe)`}
               </label>
             ))}
           </span>

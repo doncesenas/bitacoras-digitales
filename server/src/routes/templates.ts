@@ -17,6 +17,8 @@ interface ApprovalStep {
   meaning: string;
 }
 
+const LEGACY_ROLES: Record<string, string> = { supervisor: 'gerente_area' };
+
 const pinSchema = z.string().min(4).max(12);
 /** La estructura fina la revisa validateTemplate; aquí solo se exige que sea un objeto razonable. */
 const definitionSchema = z.custom<TemplateDef>((v) => typeof v === 'object' && v !== null && !Array.isArray(v), 'Machote no válido');
@@ -143,7 +145,9 @@ export function templateRoutes(pool: Pool, auth: (req: FastifyRequest, reply: Fa
           [req.actor.org, t.code],
         )).rows[0];
         if (open) throw new HttpError(409, 'Ya hay un borrador abierto de este machote');
-        def = { ...t.definition, version: t.version + 1 };
+        // Puestos que cambiaron de nombre con el módulo de calidad (supervisor → gerente de área).
+        const signatures = [...new Set(((t.definition.signatures ?? []) as string[]).map((r) => LEGACY_ROLES[r] ?? r))] as TemplateDef['signatures'];
+        def = { ...t.definition, version: t.version + 1, signatures };
         base = t.id;
         // Sin área indicada, la del machote; si no tiene, la de sus bitácoras.
         areaId = body.areaId ?? t.area_id ?? (await pool.query(
