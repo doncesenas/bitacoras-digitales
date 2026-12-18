@@ -87,10 +87,10 @@ export function templateRoutes(pool: Pool, auth: (req: FastifyRequest, reply: Fa
     app.get('/api/templates', async (req) => {
       const visible = await visibleAreaIds(pool, req.actor);
       const current = (await pool.query(
-        `select distinct on (t.code) t.id, t.code, t.version, t.name, t.area, t.area_id, t.approved_at,
+        `select distinct on (t.code) t.id, t.code, t.version, t.name, coalesce(ar.name, t.area) as area, t.area_id, t.approved_at,
                 ap.name as approved_by_name,
                 (select count(*) from logbooks l where l.template_id = t.id)::int as logbooks
-           from templates t join users ap on ap.id = t.approved_by
+           from templates t join users ap on ap.id = t.approved_by left join areas ar on ar.id = t.area_id
           where t.org_id = $1 and (t.area_id is null or t.area_id = any($2))
           order by t.code, t.version desc`,
         [req.actor.org, visible],
@@ -111,8 +111,9 @@ export function templateRoutes(pool: Pool, auth: (req: FastifyRequest, reply: Fa
     app.get('/api/templates/:id', async (req) => {
       const { id } = z.object({ id: z.uuid() }).parse(req.params);
       const t = (await pool.query(
-        `select t.*, ap.name as approved_by_name, cb.name as created_by_name
+        `select t.*, coalesce(ar.name, t.area) as area, ap.name as approved_by_name, cb.name as created_by_name
            from templates t join users ap on ap.id = t.approved_by left join users cb on cb.id = t.created_by
+           left join areas ar on ar.id = t.area_id
           where t.id = $1 and t.org_id = $2`,
         [id, req.actor.org],
       )).rows[0];
