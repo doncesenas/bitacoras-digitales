@@ -127,12 +127,12 @@ export function templateRoutes(pool: Pool, auth: (req: FastifyRequest, reply: Fa
     app.post('/api/template-drafts', async (req, reply) => {
       requireRole(req.actor, TEMPLATE_AUTHOR_ROLES, 'Solo calidad puede crear machotes');
       const body = z
-        .object({ fromTemplateId: z.uuid().optional(), definition: definitionSchema.optional(), areaId: z.uuid() })
+        .object({ fromTemplateId: z.uuid().optional(), definition: definitionSchema.optional(), areaId: z.uuid().nullish() })
         .parse(req.body);
-      if (!(await canSeeArea(pool, req.actor, body.areaId))) throw new HttpError(403, 'No tienes esa área a tu cargo');
 
       let def: TemplateDef;
       let base: string | null = null;
+      let areaId: string | null = body.areaId ?? null;
       if (body.fromTemplateId) {
         const t = (await pool.query('select * from templates where id = $1 and org_id = $2', [body.fromTemplateId, req.actor.org])).rows[0];
         if (!t) throw new HttpError(404, 'Machote no encontrado');
@@ -145,6 +145,12 @@ export function templateRoutes(pool: Pool, auth: (req: FastifyRequest, reply: Fa
         if (open) throw new HttpError(409, 'Ya hay un borrador abierto de este machote');
         def = { ...t.definition, version: t.version + 1 };
         base = t.id;
+        // Sin área indicada, la del machote; si no tiene, la de sus bitácoras.
+        areaId = body.areaId ?? t.area_id ?? (await pool.query(
+          `select l.area_id from logbooks l join templates x on x.id = l.template_id
+            where x.org_id = $1 and x.code = $2 and l.area_id is not null order by l.opened_at limit 1`,
+          [req.actor.org, t.code],
+        )).rows[0]?.area_id ?? null;
       } else if (body.definition) {
         def = { ...body.definition, version: 1 };
         const exists = (await pool.query('select 1 from templates where org_id = $1 and code = $2', [req.actor.org, def.code])).rowCount;
@@ -152,11 +158,13 @@ export function templateRoutes(pool: Pool, auth: (req: FastifyRequest, reply: Fa
       } else {
         throw new HttpError(400, 'Indica el machote de origen o la definición');
       }
+      if (!areaId) throw new HttpError(400, 'Indica el área del machote');
+      if (!(await canSeeArea(pool, req.actor, areaId))) throw new HttpError(403, 'No tienes esa área a tu cargo');
 
       const d = (await pool.query(
         `insert into template_drafts (org_id, code, name, area_id, definition, base_template, created_by)
          values ($1,$2,$3,$4,$5,$6,$7) returning id`,
-        [req.actor.org, def.code, def.name ?? '', body.areaId, def, base, req.actor.id],
+        [req.actor.org, def.code, def.name ?? '', areaId, def, base, req.actor.id],
       )).rows[0];
       return reply.status(201).send({ id: d.id, issues: validateTemplate(def) });
     });
