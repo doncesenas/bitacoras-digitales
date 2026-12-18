@@ -8,6 +8,7 @@ export type Route =
   | { name: 'search' }
   | { name: 'integrity' }
   | { name: 'templates' }
+  | { name: 'organization' }
   | { name: 'template'; id: string }
   | { name: 'draft'; id: string };
 
@@ -19,6 +20,7 @@ export function parse(hash: string): Route {
   if (parts[0] === 'machotes' && parts[1] === 'borrador' && parts[2]) return { name: 'draft', id: parts[2] };
   if (parts[0] === 'machotes' && parts[1]) return { name: 'template', id: parts[1] };
   if (parts[0] === 'machotes') return { name: 'templates' };
+  if (parts[0] === 'organizacion') return { name: 'organization' };
   if (parts[0] === 'buscar') return { name: 'search' };
   if (parts[0] === 'integridad') return { name: 'integrity' };
   return { name: 'home' };

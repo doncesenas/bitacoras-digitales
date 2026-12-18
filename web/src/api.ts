@@ -124,6 +124,17 @@ export interface TemplateList {
   current: TemplateSummary[];
   drafts: DraftSummary[];
   flow: ApprovalStep[];
+  ordered: boolean;
+}
+
+export interface OrganizationInfo {
+  name: string;
+  timezone: string;
+  flow: ApprovalStep[];
+  ordered: boolean;
+  canEdit: boolean;
+  changed_at: string | null;
+  changed_by_name: string | null;
 }
 
 export interface TemplateApproval {
@@ -158,6 +169,7 @@ export interface DraftDetail {
   hash: string;
   issues: ValidationIssue[];
   flow: ApprovalStep[];
+  ordered: boolean;
   approvals: TemplateApproval[];
   nextStep: number | null;
   canSign: boolean;

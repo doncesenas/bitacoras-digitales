@@ -8,6 +8,7 @@ import { LogbookPage } from './pages/LogbookPage';
 import { Login } from './pages/Login';
 import { NewRecord } from './pages/NewRecord';
 import { RecordPage } from './pages/RecordPage';
+import { OrganizationPage } from './pages/OrganizationPage';
 import { SearchPage } from './pages/SearchPage';
 import { DraftPage, TemplateDetailPage, TemplatesPage } from './pages/TemplatesPage';
 import { can, ROLE_LABEL, TEMPLATE_VIEW_ROLES } from './roles';
@@ -44,6 +45,9 @@ export function App() {
           <a href="#/" className={route.name === 'home' ? 'active' : ''}>Bitácoras</a>
           {can(user.role, TEMPLATE_VIEW_ROLES) && (
             <a href="#/machotes" className={['templates', 'template', 'draft'].includes(route.name) ? 'active' : ''}>Machotes</a>
+          )}
+          {can(user.role, TEMPLATE_VIEW_ROLES) && (
+            <a href="#/organizacion" className={route.name === 'organization' ? 'active' : ''}>Organización</a>
           )}
           <a href="#/buscar" className={route.name === 'search' ? 'active' : ''}>Buscar</a>
           <a href="#/integridad" className={route.name === 'integrity' ? 'active' : ''}>Integridad</a>
@@ -93,6 +97,7 @@ export function App() {
         {route.name === 'search' && <SearchPage />}
         {route.name === 'integrity' && <IntegrityPage />}
         {route.name === 'templates' && <TemplatesPage />}
+        {route.name === 'organization' && <OrganizationPage />}
         {route.name === 'template' && <TemplateDetailPage id={route.id} />}
         {route.name === 'draft' && <DraftPage key={route.id} id={route.id} />}
       </main>

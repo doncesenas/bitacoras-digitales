@@ -141,7 +141,7 @@ d('roles, áreas y machotes', () => {
       expect((await sign('ana', 'aprobado')).statusCode).toBe(403);
       const cal = (await call('diana', 'GET', `/api/template-drafts/${draftId}`)).json();
       expect(cal.canSign).toBe(true);
-      expect((await sign('diana', 'aprobado')).json()).toEqual({ status: 'en_revision', nextStep: 1 });
+      expect((await sign('diana', 'aprobado')).json()).toEqual({ status: 'en_revision', signed: 1, of: 2 });
       expect((await sign('diana', 'aprobado')).statusCode).toBe(409); // una firma por persona
 
       // No se edita en revisión.
@@ -189,6 +189,42 @@ d('roles, áreas y machotes', () => {
       expect(ph.approved_by_name).toBe('Patricia Garza');
       expect(r.flow.map((s: { role: string }) => s.role)).toEqual(['calidad', 'jefe']);
       expect((await call('mario', 'GET', '/api/templates')).json().current).toEqual([]);
+    });
+  });
+
+  describe('ruta de firmas configurable', () => {
+    const flow = { steps: [{ role: 'calidad', meaning: 'Revisó' }, { role: 'jefe', meaning: 'Aprobó' }], ordered: false, pin: '1234' };
+
+    it('solo calidad documental o administración la cambia, con PIN', async () => {
+      expect((await call('carla', 'PUT', '/api/organization/approval-flow', flow)).statusCode).toBe(403);
+      expect((await call('diana', 'PUT', '/api/organization/approval-flow', { ...flow, pin: '9999' })).statusCode).toBe(403);
+      expect((await call('diana', 'PUT', '/api/organization/approval-flow', { ...flow, steps: [] })).statusCode).toBe(400);
+      const r = await call('diana', 'PUT', '/api/organization/approval-flow', flow);
+      expect(r.statusCode).toBe(200);
+      const o = (await call('carla', 'GET', '/api/organization')).json();
+      expect(o.ordered).toBe(false);
+      expect(o.canEdit).toBe(false);
+      expect(o.changed_by_name).toBe('Diana Salinas');
+    });
+
+    it('sin orden, la jefatura puede firmar primero y se publica al juntar todas las firmas', async () => {
+      const lbs = (await call('carla', 'GET', '/api/logbooks')).json();
+      const ban = lbs.find((l: { code: string }) => l.code === 'GM-BAN8-006');
+      draftId = (await call('carla', 'POST', '/api/template-drafts', { fromTemplateId: ban.template_id, areaId: residuos })).json().id;
+      expect((await call('carla', 'POST', `/api/template-drafts/${draftId}/submit`)).statusCode).toBe(200);
+
+      // Con un machote en revisión no se cambia la ruta.
+      expect((await call('diana', 'PUT', '/api/organization/approval-flow', flow)).statusCode).toBe(409);
+
+      const first = await sign('patricia', 'aprobado');
+      expect(first.json()).toEqual({ status: 'en_revision', signed: 1, of: 2 });
+      expect((await sign('sergio', 'aprobado')).statusCode).toBe(403); // gerente de área no está en la ruta
+      const view = (await call('diana', 'GET', `/api/template-drafts/${draftId}`)).json();
+      expect(view.canSign).toBe(true);
+      expect(view.nextStep).toBe(0);
+      const last = await sign('diana', 'aprobado');
+      expect(last.json().status).toBe('publicado');
+      expect(last.json().version).toBe(2);
     });
   });
 });

@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { canSeeArea, CAPTURE_ROLES, loadActor, REVIEW_ROLES, SEAL_ROLES, visibleAreaIds, type Actor } from './access.js';
 import { withTx, type Client, type Pool } from './db.js';
 import { authHook, checkPin, HttpError, requireRole } from './http.js';
+import { organizationRoutes } from './routes/organization.js';
 import { templateRoutes } from './routes/templates.js';
 
 export { HttpError } from './http.js';
@@ -138,36 +139,50 @@ export function buildApp({ pool, jwtSecret, logger = false }: AppOptions) {
       .parse(req.body);
     const actor = req.actor;
 
-    return withTx(pool, async (c) => {
-      const already = (await c.query('select id, folio from records where id = $1 and org_id = $2', [body.id, actor.org])).rows[0];
-      if (already) return reply.status(200).send({ id: already.id, folio: already.folio, duplicate: true });
+    const findExisting = async () =>
+      (await pool.query('select id, folio from records where id = $1 and org_id = $2', [body.id, actor.org])).rows[0] as
+        | { id: string; folio: number }
+        | undefined;
+    const already = await findExisting();
+    if (already) return reply.status(200).send({ ...already, duplicate: true });
 
-      requireRole(actor, CAPTURE_ROLES, 'Tu puesto no puede capturar');
-      await checkPin(c, actor.id, body.pin);
-      const lb = (await c.query(
-        `select l.id, l.area_id, t.definition,
-                (t.version < (select max(version) from templates x where x.org_id = t.org_id and x.code = t.code)) as obsolete
-           from logbooks l join templates t on t.id = l.template_id where l.id = $1 and l.org_id = $2`,
-        [body.logbookId, actor.org],
-      )).rows[0];
-      if (!lb || !(await canSeeArea(c, actor, lb.area_id))) throw new HttpError(404, 'Bitácora no encontrada');
-      // 17025 8.3.2 f): evitar el uso de documentos obsoletos.
-      if (lb.obsolete)
-        throw new HttpError(409, 'Esta bitácora usa una versión obsoleta del machote. Calidad debe abrir un libro nuevo con la versión vigente.');
+    // La respuesta se envía hasta que la base confirmó (commit): nunca se dice "guardado" antes.
+    let created;
+    try {
+      created = await withTx(pool, async (c) => {
+        requireRole(actor, CAPTURE_ROLES, 'Tu puesto no puede capturar');
+        await checkPin(c, actor.id, body.pin);
+        const lb = (await c.query(
+          `select l.id, l.area_id, t.definition,
+                  (t.version < (select max(version) from templates x where x.org_id = t.org_id and x.code = t.code)) as obsolete
+             from logbooks l join templates t on t.id = l.template_id where l.id = $1 and l.org_id = $2`,
+          [body.logbookId, actor.org],
+        )).rows[0];
+        if (!lb || !(await canSeeArea(c, actor, lb.area_id))) throw new HttpError(404, 'Bitácora no encontrada');
+        // 17025 8.3.2 f): evitar el uso de documentos obsoletos.
+        if (lb.obsolete)
+          throw new HttpError(409, 'Esta bitácora usa una versión obsoleta del machote. Calidad debe abrir un libro nuevo con la versión vigente.');
 
-      const computed = compute(lb.definition, body.data, body.deviceTime);
-      const rec = (await c.query(
-        `insert into records (id, org_id, logbook_id, folio, record_day, created_by) values ($1,$2,$3,0,current_date,$4)
-         returning id, folio, record_day`,
-        [body.id, actor.org, body.logbookId, actor.id],
-      )).rows[0];
-      const v = (await c.query(
-        `insert into record_versions (org_id, record_id, version, kind, data, computed, author_id, device_time, seq, prev_hash, hash)
-         values ($1,$2,0,'create',$3,$4,$5,$6,0,'','') returning version, hash, server_time`,
-        [actor.org, rec.id, body.data, computed, actor.id, body.deviceTime ?? null],
-      )).rows[0];
-      return reply.status(201).send({ ...rec, version: v.version, hash: v.hash, computed });
-    });
+        const computed = compute(lb.definition, body.data, body.deviceTime);
+        const rec = (await c.query(
+          `insert into records (id, org_id, logbook_id, folio, record_day, created_by) values ($1,$2,$3,0,current_date,$4)
+           returning id, folio, record_day`,
+          [body.id, actor.org, body.logbookId, actor.id],
+        )).rows[0];
+        const v = (await c.query(
+          `insert into record_versions (org_id, record_id, version, kind, data, computed, author_id, device_time, seq, prev_hash, hash)
+           values ($1,$2,0,'create',$3,$4,$5,$6,0,'','') returning version, hash, server_time`,
+          [actor.org, rec.id, body.data, computed, actor.id, body.deviceTime ?? null],
+        )).rows[0];
+        return { ...rec, version: v.version, hash: v.hash, computed };
+      });
+    } catch (e) {
+      // Dos reenvíos simultáneos de la misma captura: el segundo choca con el primero y no la duplica.
+      const dup = (e as { code?: string }).code === '23505' ? await findExisting() : undefined;
+      if (dup) return reply.status(200).send({ ...dup, duplicate: true });
+      throw e;
+    }
+    return reply.status(201).send(created);
   });
 
   app.get('/api/records/:id', { preHandler: auth }, async (req) => {
@@ -306,6 +321,7 @@ export function buildApp({ pool, jwtSecret, logger = false }: AppOptions) {
   app.get('/api/health', async () => ({ ok: true }));
 
   app.register(templateRoutes(pool, auth));
+  app.register(organizationRoutes(pool, auth));
 
   return app;
 }

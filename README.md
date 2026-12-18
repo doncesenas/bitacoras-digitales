@@ -27,8 +27,8 @@ Piloto: **área de Residuos**.
   ven todas las áreas de su giro (análisis y laboratorio, o muestreo); calidad documental (ISO) y auditores ven todo.
 - **Machotes con control documental** (17025, 8.3). Calidad arma cada bitácora en un editor visual (secciones,
   campos, tablas con filas fijas, cálculos y criterios) con vista previa donde puede probar los cálculos.
-  El machote pasa por firmas en orden: por omisión calidad (Revisó) y luego jefatura (Aprobó); el orden se configura
-  por laboratorio en `organizations.settings.templateApproval`. Quien lo elabora no puede firmarlo, cada firma queda
+  El machote pasa por firmas en orden: por omisión calidad (Revisó) y luego jefatura (Aprobó); quién firma, cuántas firmas y si
+  importa el orden se configura por laboratorio en la pantalla **Organización** (calidad documental o administración, con PIN). Quien lo elabora no puede firmarlo, cada firma queda
   ligada a la huella del contenido y un rechazo lo regresa a borrador con el comentario. Una versión aprobada nunca
   cambia: un cambio es una versión nueva, y los libros abiertos con la anterior se conservan pero ya no reciben capturas.
   Calidad o jefatura abre libros nuevos (p. ej. `PM-DPH-038`) con la versión vigente.

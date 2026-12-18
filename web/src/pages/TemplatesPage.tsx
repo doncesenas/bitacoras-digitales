@@ -26,7 +26,8 @@ const STATUS_LABEL: Record<DraftDetail['status'], string> = {
   descartado: 'Descartado',
 };
 
-const flowText = (flow: ApprovalStep[]) => flow.map((s) => `${ROLE_LABEL[s.role]} (${s.meaning})`).join(' → ');
+export const flowText = (flow: ApprovalStep[], ordered = true) =>
+  flow.map((s) => `${ROLE_LABEL[s.role]} (${s.meaning})`).join(ordered ? ' → ' : ' + ') + (ordered ? '' : ', en cualquier orden');
 
 function useAreas() {
   const [areas, setAreas] = useState<Area[]>([]);
@@ -94,7 +95,7 @@ export function TemplatesPage() {
       <div className="page-head">
         <div>
           <h2>Machotes</h2>
-          <p className="muted">Formatos aprobados con los que se abren las bitácoras. Flujo de aprobación: {flowText(list.flow)}.</p>
+          <p className="muted">Formatos aprobados con los que se abren las bitácoras. Ruta de firmas: {flowText(list.flow, list.ordered)}.</p>
         </div>
         {can(role, TEMPLATE_AUTHOR_ROLES) && <button onClick={() => setCreating(true)}>+ Nuevo machote</button>}
       </div>
@@ -502,10 +503,11 @@ function ApprovalPanel({ d, onDone }: { d: DraftDetail; onDone: () => void }) {
   return (
     <section className="card approvals">
       <h3>Firmas de aprobación {d.round > 1 && <small className="muted">(revisión {d.round})</small>}</h3>
+      {!d.ordered && <p className="muted small">Estas firmas se pueden dar en cualquier orden.</p>}
       <ol className="steps">
         {d.flow.map((s, i) => {
           const a = valid.find((x) => x.step === i);
-          const isNext = d.nextStep === i;
+          const isNext = d.ordered ? d.nextStep === i : !a && d.status === 'en_revision';
           return (
             <li key={i} className={a ? 'done' : isNext ? 'next' : ''}>
               <b>{s.meaning}</b> · {ROLE_LABEL[s.role]}
@@ -541,7 +543,7 @@ function ApprovalPanel({ d, onDone }: { d: DraftDetail; onDone: () => void }) {
         >
           <p>
             {decision === 'aprobado'
-              ? d.nextStep === d.flow.length - 1
+              ? valid.length === d.flow.length - 1
                 ? `Con tu firma se publica ${d.code} v${d.definition.version} y queda disponible para abrir bitácoras.`
                 : `Tu firma queda ligada a este contenido exacto. Si el machote cambia, se revisa de nuevo.`
               : `Regresa a borrador con tu comentario: “${comment}”`}

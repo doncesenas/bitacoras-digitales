@@ -21,10 +21,33 @@ const pinSchema = z.string().min(4).max(12);
 /** La estructura fina la revisa validateTemplate; aquí solo se exige que sea un objeto razonable. */
 const definitionSchema = z.custom<TemplateDef>((v) => typeof v === 'object' && v !== null && !Array.isArray(v), 'Machote no válido');
 
-async function approvalFlow(c: Client | Pool, org: string): Promise<ApprovalStep[]> {
+export interface ApprovalFlow {
+  steps: ApprovalStep[];
+  /** true: se firma en el orden de la lista. false: cada paso se firma en cualquier orden. */
+  ordered: boolean;
+}
+
+export const DEFAULT_FLOW: ApprovalFlow = {
+  steps: [{ role: 'calidad', meaning: 'Revisó' }, { role: 'jefe', meaning: 'Aprobó' }],
+  ordered: true,
+};
+
+export async function approvalFlow(c: Client | Pool, org: string): Promise<ApprovalFlow> {
   const s = (await c.query('select settings from organizations where id = $1', [org])).rows[0]?.settings;
-  const flow = s?.templateApproval;
-  return Array.isArray(flow) && flow.length > 0 ? flow : [{ role: 'calidad', meaning: 'Revisó' }, { role: 'jefe', meaning: 'Aprobó' }];
+  const steps = s?.templateApproval;
+  if (!Array.isArray(steps) || steps.length === 0) return DEFAULT_FLOW;
+  return { steps, ordered: s?.templateApprovalOrdered !== false };
+}
+
+/** Paso que le toca firmar a este usuario, o null si no tiene ninguno pendiente. */
+function stepFor(actor: Actor, flow: ApprovalFlow, filled: Set<number>): number | null {
+  if (filled.size >= flow.steps.length) return null;
+  if (flow.ordered) {
+    const i = filled.size;
+    return fillsStep(actor, flow.steps[i]) ? i : null;
+  }
+  const i = flow.steps.findIndex((st, n) => !filled.has(n) && fillsStep(actor, st));
+  return i === -1 ? null : i;
 }
 
 /** Un usuario puede firmar un paso si tiene ese rol (calidad documental cubre los pasos de calidad). */
@@ -79,7 +102,8 @@ export function templateRoutes(pool: Pool, auth: (req: FastifyRequest, reply: Fa
           order by d.updated_at desc`,
         [req.actor.org, visible],
       )).rows;
-      return { current, drafts, flow: await approvalFlow(pool, req.actor.org) };
+      const flow = await approvalFlow(pool, req.actor.org);
+      return { current, drafts, flow: flow.steps, ordered: flow.ordered };
     });
 
     app.get('/api/templates/:id', async (req) => {
@@ -143,11 +167,15 @@ export function templateRoutes(pool: Pool, auth: (req: FastifyRequest, reply: Fa
       const flow = await approvalFlow(pool, req.actor.org);
       const approvals = await approvalsOf(pool, id, d.round);
       const valid = approvals.filter((a) => a.decision === 'aprobado' && a.definition_hash === d.hash);
-      const nextStep = d.status === 'en_revision' ? valid.length : null;
-      const next = nextStep !== null ? flow[nextStep] : null;
-      const canSign =
-        !!next && d.created_by !== req.actor.id && fillsStep(req.actor, next) && !approvals.some((a) => a.user_id === req.actor.id);
-      return { ...d, issues: validateTemplate(d.definition), flow, approvals, nextStep, canSign };
+      const filled = new Set(valid.map((a) => a.step as number));
+      const mine = d.status === 'en_revision' && d.created_by !== req.actor.id && !approvals.some((a) => a.user_id === req.actor.id)
+        ? stepFor(req.actor, flow, filled)
+        : null;
+      // En orden: el siguiente paso. Sin orden: el paso que firmaría este usuario.
+      const nextStep = d.status !== 'en_revision' ? null : flow.ordered ? filled.size : mine;
+      return {
+        ...d, issues: validateTemplate(d.definition), flow: flow.steps, ordered: flow.ordered, approvals, nextStep, canSign: mine !== null,
+      };
     });
 
     /** Guarda cambios del borrador. Se permite guardar incompleto; los avisos regresan en `issues`. */
@@ -219,10 +247,14 @@ export function templateRoutes(pool: Pool, auth: (req: FastifyRequest, reply: Fa
         const approvals = await approvalsOf(c, id, d.round);
         if (approvals.some((a) => a.user_id === req.actor.id)) throw new HttpError(409, 'Ya firmaste este machote en esta revisión');
         const valid = approvals.filter((a) => a.decision === 'aprobado' && a.definition_hash === d.hash);
-        const stepIdx = valid.length;
-        const step = flow[stepIdx];
-        if (!step) throw new HttpError(409, 'El machote ya tiene todas sus firmas');
-        if (!fillsStep(req.actor, step)) throw new HttpError(403, `Este paso lo firma: ${step.role}`);
+        const filled = new Set(valid.map((a) => a.step as number));
+        if (filled.size >= flow.steps.length) throw new HttpError(409, 'El machote ya tiene todas sus firmas');
+        const stepIdx = stepFor(req.actor, flow, filled);
+        if (stepIdx === null) {
+          const pending = flow.steps.filter((_, i) => !filled.has(i)).map((st) => st.role);
+          throw new HttpError(403, flow.ordered ? `Este paso lo firma: ${flow.steps[filled.size].role}` : `Falta la firma de: ${pending.join(', ')}`);
+        }
+        const step = flow.steps[stepIdx];
 
         await c.query(
           `insert into template_approvals (draft_id, round, step, role, meaning, decision, comment, definition_hash, user_id)
@@ -234,7 +266,7 @@ export function templateRoutes(pool: Pool, auth: (req: FastifyRequest, reply: Fa
           await c.query(`update template_drafts set status = 'borrador', last_comment = $2 where id = $1`, [id, body.comment]);
           return { status: 'borrador' };
         }
-        if (stepIdx < flow.length - 1) return { status: 'en_revision', nextStep: stepIdx + 1 };
+        if (filled.size + 1 < flow.steps.length) return { status: 'en_revision', signed: filled.size + 1, of: flow.steps.length };
 
         // Última firma: se publica como versión nueva e inmutable.
         const version = ((await c.query('select max(version) as v from templates where org_id = $1 and code = $2', [req.actor.org, d.code])).rows[0].v ?? 0) + 1;
