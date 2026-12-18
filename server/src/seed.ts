@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url';
 import bcrypt from 'bcryptjs';
 import { pilotTemplates } from '@bitacoras/core';
 import { createPool, migrate, withTx, type Pool } from './db.js';
@@ -47,7 +48,8 @@ export async function seed(pool: Pool, timezone = 'America/Monterrey') {
   });
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// pathToFileURL hace que la comparación funcione también en Windows (C:\...).
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const pool = createPool();
   await migrate(pool);
   const org = await seed(pool);
