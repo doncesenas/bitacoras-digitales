@@ -6,13 +6,19 @@ export type Route =
   | { name: 'new'; logbookId: string }
   | { name: 'record'; id: string }
   | { name: 'search' }
-  | { name: 'integrity' };
+  | { name: 'integrity' }
+  | { name: 'templates' }
+  | { name: 'template'; id: string }
+  | { name: 'draft'; id: string };
 
 export function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   if (parts[0] === 'bitacora' && parts[1] && parts[2] === 'nuevo') return { name: 'new', logbookId: parts[1] };
   if (parts[0] === 'bitacora' && parts[1]) return { name: 'logbook', id: parts[1] };
   if (parts[0] === 'registro' && parts[1]) return { name: 'record', id: parts[1] };
+  if (parts[0] === 'machotes' && parts[1] === 'borrador' && parts[2]) return { name: 'draft', id: parts[2] };
+  if (parts[0] === 'machotes' && parts[1]) return { name: 'template', id: parts[1] };
+  if (parts[0] === 'machotes') return { name: 'templates' };
   if (parts[0] === 'buscar') return { name: 'search' };
   if (parts[0] === 'integridad') return { name: 'integrity' };
   return { name: 'home' };

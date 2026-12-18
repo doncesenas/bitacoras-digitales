@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api, session } from '../api';
+import { can, SEAL_ROLES } from '../roles';
 import { fmtDate, fmtDateTime } from '../router';
 
 interface Integrity {
@@ -16,7 +17,7 @@ export function IntegrityPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sealMsg, setSealMsg] = useState<string | null>(null);
-  const canSeal = ['supervisor', 'calidad', 'admin'].includes(session.user!.role);
+  const canSeal = can(session.user!.role, SEAL_ROLES);
 
   const verify = async () => {
     setBusy(true);

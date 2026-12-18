@@ -1,11 +1,12 @@
-import type { ComputedResult, RecordData, TemplateDef } from '@bitacoras/core';
+import type { ComputedResult, RecordData, Role, TemplateDef, ValidationIssue } from '@bitacoras/core';
 
 export interface User {
   id: string;
   name: string;
   initials: string;
-  role: 'analista' | 'supervisor' | 'calidad' | 'auditor' | 'admin';
+  role: Role;
   email: string;
+  title?: string | null;
 }
 
 export interface Logbook {
@@ -13,8 +14,13 @@ export interface Logbook {
   code: string;
   title: string;
   equipment: string | null;
+  template_id: string;
   template_code: string;
   template_version: number;
+  /** Hay una versión más nueva del machote: el libro ya no recibe capturas. */
+  obsolete: boolean;
+  area_id: string;
+  division: 'laboratorio' | 'muestreo';
   template_name: string;
   area: string;
   definition: TemplateDef;
@@ -78,6 +84,91 @@ export interface RecordDetail {
   versions: RecordVersion[];
 }
 
+export interface Area {
+  id: string;
+  name: string;
+  division: 'laboratorio' | 'muestreo';
+}
+
+export interface ApprovalStep {
+  role: Role;
+  meaning: string;
+}
+
+export interface TemplateSummary {
+  id: string;
+  code: string;
+  version: number;
+  name: string;
+  area: string;
+  area_id: string | null;
+  approved_at: string;
+  approved_by_name: string;
+  logbooks: number;
+}
+
+export interface DraftSummary {
+  id: string;
+  code: string;
+  name: string;
+  status: 'borrador' | 'en_revision';
+  round: number;
+  updated_at: string;
+  last_comment: string | null;
+  area_name: string;
+  created_by_name: string;
+  base_version: number | null;
+}
+
+export interface TemplateList {
+  current: TemplateSummary[];
+  drafts: DraftSummary[];
+  flow: ApprovalStep[];
+}
+
+export interface TemplateApproval {
+  step: number;
+  role: Role;
+  meaning: string;
+  decision: 'aprobado' | 'rechazado';
+  comment: string | null;
+  signed_at: string;
+  definition_hash: string;
+  user_id: string;
+  name: string;
+  initials: string;
+  title: string | null;
+}
+
+export interface DraftDetail {
+  id: string;
+  code: string;
+  name: string;
+  status: 'borrador' | 'en_revision' | 'publicado' | 'descartado';
+  round: number;
+  area_id: string;
+  area_name: string;
+  definition: TemplateDef;
+  base_template: string | null;
+  published_template: string | null;
+  last_comment: string | null;
+  created_by: string;
+  created_by_name: string;
+  created_by_title: string | null;
+  hash: string;
+  issues: ValidationIssue[];
+  flow: ApprovalStep[];
+  approvals: TemplateApproval[];
+  nextStep: number | null;
+  canSign: boolean;
+}
+
+export interface TemplateDetail extends TemplateSummary {
+  definition: TemplateDef;
+  created_by_name: string | null;
+  versions: { id: string; version: number; approved_at: string; approved_by_name: string }[];
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -114,7 +205,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     res = await fetch(path, {
       method: init.method ?? 'GET',
       headers: {
-        'content-type': 'application/json',
+        ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
         ...(session.token ? { authorization: `Bearer ${session.token}` } : {}),
       },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, session, type RecordDetail, type RecordVersion, type StoredComputed } from '../api';
 import { PinDialog } from '../components/PinDialog';
 import { cleanData, diffPaths, TemplateForm, Verdict } from '../components/TemplateForm';
+import { can, CAPTURE_ROLES, REVIEW_ROLES } from '../roles';
 import { fmtDate, fmtDateTime, go } from '../router';
 
 const KIND_LABEL: Record<RecordVersion['kind'], string> = {
@@ -38,8 +39,8 @@ export function RecordPage({ id }: { id: string }) {
   }
 
   const user = session.user!;
-  const canCapture = ['analista', 'supervisor', 'calidad'].includes(user.role);
-  const canReview = ['supervisor', 'calidad'].includes(user.role);
+  const canCapture = can(user.role, CAPTURE_ROLES);
+  const canReview = can(user.role, REVIEW_ROLES);
   const shownComputed: StoredComputed = shown.computed ?? computeRecord(rec.definition, shown.data!);
 
   return (
@@ -121,7 +122,7 @@ function SignButtons({ rec, canReview, onSigned }: { rec: RecordDetail; canRevie
 
   return (
     <div className="actions">
-      {!already('Realizó') && ['analista', 'supervisor', 'calidad'].includes(user.role) && (
+      {!already('Realizó') && can(user.role, CAPTURE_ROLES) && (
         <button className="secondary" onClick={() => setMeaning('Realizó')}>Firmar como quien realizó</button>
       )}
       {canReview && !already('Revisó') && <button className="secondary" onClick={() => setMeaning('Revisó')}>Firmar revisión</button>}
@@ -192,7 +193,7 @@ function EditRecord({ rec, mode, onDone }: { rec: RecordDetail; mode: 'correct' 
           <p className="muted">
             {mode === 'correct'
               ? 'La versión actual se conserva. Tu corrección queda como versión nueva con tu nombre, la hora y el motivo.'
-              : 'El registro está sellado. La enmienda no borra el dato original y requiere que un supervisor la apruebe con su PIN.'}
+              : 'El registro está sellado. La enmienda no borra el dato original y requiere que la apruebe con su PIN otra persona que revise el área (gerente, calidad o jefatura).'}
           </p>
         </div>
         <Verdict value={computed.complies} />
@@ -207,11 +208,11 @@ function EditRecord({ rec, mode, onDone }: { rec: RecordDetail; mode: 'correct' 
         {mode === 'amend' && (
           <div className="fields">
             <label className="field">
-              <span className="label">Correo del supervisor que aprueba *</span>
+              <span className="label">Correo de quien aprueba *</span>
               <input className="input" type="email" value={approverEmail} onChange={(e) => setApproverEmail(e.target.value)} />
             </label>
             <label className="field">
-              <span className="label">PIN del supervisor *</span>
+              <span className="label">PIN de quien aprueba *</span>
               <input className="input" type="password" inputMode="numeric" value={approverPin} onChange={(e) => setApproverPin(e.target.value)} />
             </label>
           </div>

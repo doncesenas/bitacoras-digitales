@@ -82,7 +82,7 @@ export const verificacionBalanza: TemplateDef = {
       help: 'Si alguna pesa no pasa, la balanza no se debe usar hasta corregir.',
     },
   ],
-  signatures: ['analista', 'supervisor'],
+  signatures: ['analista', 'gerente_area'],
   validationNotes: [
     'Los valores de las pesas son los del formato GM-BAN3/02 (marco EHS-MP-001, 2020). Cada balanza debe cargar los de su certificado vigente.',
   ],

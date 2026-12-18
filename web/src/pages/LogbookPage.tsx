@@ -21,8 +21,14 @@ export function LogbookPage({ id }: { id: string }) {
           <h2>{lb?.title ?? 'Bitácora'}</h2>
           {lb && <p className="muted">Plantilla {lb.template_code} v{lb.template_version} · {lb.definition.standards.join(', ')}</p>}
         </div>
-        <button onClick={() => go(`/bitacora/${id}/nuevo`)}>+ Nuevo registro</button>
+        <button disabled={lb?.obsolete} onClick={() => go(`/bitacora/${id}/nuevo`)}>+ Nuevo registro</button>
       </div>
+      {lb?.obsolete && (
+        <p className="notice warn">
+          Este libro usa una versión anterior del machote. Sus registros se conservan, pero ya no recibe capturas:
+          calidad debe abrir un libro nuevo con la versión vigente.
+        </p>
+      )}
       {error && <p className="error">{error}</p>}
       {records && records.length === 0 && <p className="muted">Todavía no hay registros en esta bitácora.</p>}
       {records && records.length > 0 && (

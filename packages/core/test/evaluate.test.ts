@@ -88,3 +88,26 @@ describe('inventario químico', () => {
     expect(res.errors).toEqual([{ path: 'tables.reactivos.r1.recepcion', message: 'Fecha de recepción debe tener formato AAAA-MM-DD' }]);
   });
 });
+
+import { pilotTemplates, toKey, validateTemplate } from '../src/index.js';
+
+describe('validación de machotes', () => {
+  it('las plantillas del piloto son válidas', () => {
+    for (const t of pilotTemplates) expect(validateTemplate(t), t.code).toEqual([]);
+  });
+
+  it('detecta un cálculo que usa un campo inexistente y claves repetidas', () => {
+    const bad = structuredClone(phResiduos);
+    bad.calculations![0].formula = { op: 'between', value: { op: 'ref', key: 'pendient' }, min: { op: 'const', value: 95 }, max: { op: 'const', value: 105 } };
+    bad.sections[1].fields![1].key = 'buffer1';
+    const msgs = validateTemplate(bad).map((i) => i.message);
+    expect(msgs).toContain('Pendiente entre 95 y 105 %: usa "pendient", que no existe antes de este cálculo');
+    expect(msgs).toContain('La clave "buffer1" está repetida');
+  });
+
+  it('convierte nombres en claves', () => {
+    expect(toKey('Lectura del estándar 1')).toBe('lecturaDelEstandar1');
+    expect(toKey('°C')).toBe('c');
+    expect(toKey('3 réplicas')).toBe('c3Replicas');
+  });
+});

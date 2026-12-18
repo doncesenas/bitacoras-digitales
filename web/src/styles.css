@@ -154,3 +154,52 @@ tr.clickable:hover { background: #f1f7f8; }
   .page-head { flex-direction: column; }
   table.list th:nth-child(3), table.list td:nth-child(3), table.list th:nth-child(6), table.list td:nth-child(6) { display: none; }
 }
+
+/* ---------------------------------------------------------------- machotes */
+.small { font-size: .85rem; }
+button.small { min-height: 36px; padding: .4rem .8rem; font-size: .9rem; }
+button.link.small { min-height: 0; padding: .2rem 0; }
+button.icon.danger, button.link.danger { color: var(--fail); }
+button.danger-btn { background: var(--fail); }
+.check { display: inline-flex; align-items: center; gap: .35rem; font-size: .92rem; min-height: 36px; }
+.check input { width: 18px; height: 18px; }
+.ed-row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: flex-end; }
+.ed-row .field { margin: 0; }
+.field.small { flex: 0 1 9rem; }
+.field.tiny { flex: 0 1 6rem; }
+.input.tiny { width: 6rem; }
+.ed-list { display: flex; flex-direction: column; gap: .6rem; margin: .4rem 0; }
+.ed-item { border: 1px solid var(--line); border-radius: 10px; padding: .6rem .7rem; background: #fbfcfc; }
+.ed-sub { margin: .8rem 0 .2rem; }
+.ed-sub h4 { margin: 0 0 .3rem; font-size: .95rem; color: var(--muted); }
+.ed-table { border-left: 3px solid var(--brand-2); padding-left: .8rem; margin-top: .6rem; }
+.ed-section .section-title { font-weight: 600; }
+.item-tools { display: inline-flex; gap: .15rem; margin-left: auto; }
+.key-checks { display: flex; flex-wrap: wrap; gap: .2rem 1rem; }
+.formula { margin-top: .5rem; display: flex; flex-direction: column; gap: .4rem; }
+.formula-body { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.formula-body textarea { width: 100%; }
+.operand { display: inline-flex; gap: .3rem; }
+.op { font-weight: 700; color: var(--brand); }
+.template-editor { display: flex; flex-direction: column; gap: .8rem; }
+.editor-layout { display: grid; grid-template-columns: 1fr; gap: 1rem; align-items: start; }
+.preview-head { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; }
+.preview .template-form .card { box-shadow: none; border: 1px solid var(--line); }
+.draft-bar { display: flex; flex-wrap: wrap; gap: .8rem; align-items: flex-end; justify-content: space-between; }
+.draft-bar .actions { margin: 0; }
+.issues ul { margin: .4rem 0 0; padding-left: 1.2rem; color: var(--warn); }
+.issues summary { cursor: pointer; font-weight: 600; color: var(--warn); }
+.tabs { display: flex; gap: .4rem; margin: .6rem 0; }
+.editor-layout.show-editar .pane-preview, .editor-layout.show-vista .pane-edit { display: none; }
+.steps { margin: .3rem 0 .6rem; padding-left: 1.3rem; }
+.steps li { margin: .25rem 0; }
+.steps li.done::marker { color: var(--ok); }
+.steps li.done b { color: var(--ok); }
+.steps li.next b { color: var(--brand); }
+@media (min-width: 1100px) {
+  .tabs { display: none; }
+  .editor-layout { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .editor-layout.show-vista:not(:has(.pane-edit)) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .editor-layout.show-editar .pane-preview, .editor-layout.show-vista .pane-edit { display: block; }
+  .sticky-preview { position: sticky; top: 4.5rem; max-height: calc(100vh - 5.5rem); overflow: auto; }
+}

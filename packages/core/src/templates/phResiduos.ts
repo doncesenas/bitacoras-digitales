@@ -110,7 +110,7 @@ export const phResiduos: TemplateDef = {
       formula: { op: 'allRows', table: 'muestras', key: 'duplicadoOk' },
     },
   ],
-  signatures: ['analista', 'supervisor'],
+  signatures: ['analista', 'gerente_area'],
   validationNotes: [
     'Confirmar con el procedimiento del laboratorio: criterio de pendiente (95–105 %), tolerancia del estándar (± 0.05) y del duplicado (≤ 0.1).',
     'El límite de corrosividad (pH ≤ 2 o ≥ 12.5) es el de la NOM-052-SEMARNAT-2005 para residuos acuosos.',

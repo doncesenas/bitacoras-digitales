@@ -38,7 +38,7 @@ export function Login({ onLogin }: { onLogin: (u: User) => void }) {
         </label>
         {error && <p className="error">{error}</p>}
         <button type="submit" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
-        <p className="hint">Demostración: ana@demo.lab (analista) o sergio@demo.lab (supervisor), PIN 1234.</p>
+        <p className="hint">Demostración (PIN 1234): ana@demo.lab analista, sergio@demo.lab gerente de Residuos, carla@demo.lab calidad de laboratorio, patricia@demo.lab jefa de laboratorio.</p>
       </form>
     </div>
   );

@@ -9,11 +9,10 @@ import { Login } from './pages/Login';
 import { NewRecord } from './pages/NewRecord';
 import { RecordPage } from './pages/RecordPage';
 import { SearchPage } from './pages/SearchPage';
+import { DraftPage, TemplateDetailPage, TemplatesPage } from './pages/TemplatesPage';
+import { can, ROLE_LABEL, TEMPLATE_VIEW_ROLES } from './roles';
 import { fmtDateTime, go, useOnline, useRoute } from './router';
 
-const ROLE_LABEL: Record<User['role'], string> = {
-  analista: 'Analista', supervisor: 'Supervisor', calidad: 'Calidad', auditor: 'Auditor', admin: 'Administrador',
-};
 
 export function App() {
   const [user, setUser] = useState<User | null>(session.user);
@@ -43,12 +42,15 @@ export function App() {
         <a className="brand" href="#/"><img src="/icon.svg" alt="" width={28} height={28} /> Bitácoras</a>
         <nav>
           <a href="#/" className={route.name === 'home' ? 'active' : ''}>Bitácoras</a>
+          {can(user.role, TEMPLATE_VIEW_ROLES) && (
+            <a href="#/machotes" className={['templates', 'template', 'draft'].includes(route.name) ? 'active' : ''}>Machotes</a>
+          )}
           <a href="#/buscar" className={route.name === 'search' ? 'active' : ''}>Buscar</a>
           <a href="#/integridad" className={route.name === 'integrity' ? 'active' : ''}>Integridad</a>
         </nav>
         <div className="who">
           <span className={`dot ${online ? 'on' : 'off'}`} title={online ? 'En línea' : 'Sin conexión'} />
-          <span>{user.name} · {ROLE_LABEL[user.role]}</span>
+          <span title={user.title ?? ROLE_LABEL[user.role]}>{user.name} · {user.title || ROLE_LABEL[user.role]}</span>
           <button className="link" onClick={() => { session.clear(); setUser(null); go('/'); }}>Salir</button>
         </div>
       </header>
@@ -90,6 +92,9 @@ export function App() {
         {route.name === 'record' && <RecordPage id={route.id} />}
         {route.name === 'search' && <SearchPage />}
         {route.name === 'integrity' && <IntegrityPage />}
+        {route.name === 'templates' && <TemplatesPage />}
+        {route.name === 'template' && <TemplateDetailPage id={route.id} />}
+        {route.name === 'draft' && <DraftPage key={route.id} id={route.id} />}
       </main>
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>

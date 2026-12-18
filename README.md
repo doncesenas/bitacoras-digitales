@@ -17,12 +17,21 @@ Piloto: **área de Residuos**.
 - **Candado de inmutabilidad** (en la base de datos, no solo en la app):
   - Nada se modifica ni se borra; la base rechaza `UPDATE`, `DELETE` y `TRUNCATE`.
   - Correcciones solo el mismo día (hora local del laboratorio), con motivo; la versión anterior queda visible.
-  - Al terminar el día el registro se sella. Después solo admite **enmiendas** aprobadas por un supervisor con su PIN.
+  - Al terminar el día el registro se sella. Después solo admite **enmiendas** aprobadas con su PIN por otra persona que revise el área (gerente de área, calidad o jefatura).
   - Cada movimiento lleva la huella SHA-256 del anterior. "Verificar integridad" detecta cualquier alteración,
     incluso una hecha directamente en la base por alguien con acceso total.
 - **Firma electrónica por PIN** en cada captura, corrección, firma de revisión y enmienda.
 - **Captura sin internet.** La app (PWA) guarda las capturas en el dispositivo con su hora y las envía al
   reconectar; el analista las firma con su PIN al enviarlas. Reenviar una captura no la duplica.
+- **Roles y áreas según el organigrama.** Analistas y gerentes de área ven solo su área; calidad y jefatura
+  ven todas las áreas de su giro (análisis y laboratorio, o muestreo); calidad documental (ISO) y auditores ven todo.
+- **Machotes con control documental** (17025, 8.3). Calidad arma cada bitácora en un editor visual (secciones,
+  campos, tablas con filas fijas, cálculos y criterios) con vista previa donde puede probar los cálculos.
+  El machote pasa por firmas en orden: por omisión calidad (Revisó) y luego jefatura (Aprobó); el orden se configura
+  por laboratorio en `organizations.settings.templateApproval`. Quien lo elabora no puede firmarlo, cada firma queda
+  ligada a la huella del contenido y un rechazo lo regresa a borrador con el comentario. Una versión aprobada nunca
+  cambia: un cambio es una versión nueva, y los libros abiertos con la anterior se conservan pero ya no reciben capturas.
+  Calidad o jefatura abre libros nuevos (p. ej. `PM-DPH-038`) con la versión vigente.
 - **Búsqueda** por ID de muestra, reactivo, lote, analista, bitácora, fechas o resultado.
 
 ## Estructura
@@ -48,8 +57,18 @@ npm run dev:server                   # API en http://localhost:3000
 npm run dev:web                      # App en http://localhost:5173
 ```
 
-Usuarios de demostración (PIN `1234`): `ana@demo.lab` (analista), `luis@demo.lab` (analista),
-`sergio@demo.lab` (supervisor), `carla@demo.lab` (calidad), `auditor@demo.lab` (auditor).
+Usuarios de demostración (PIN `1234`):
+
+| Correo | Puesto |
+| --- | --- |
+| `ana@demo.lab` | Analista de Residuos |
+| `luis@demo.lab` | Analista de Aguas |
+| `sergio@demo.lab` | Gerente del área de Residuos |
+| `carla@demo.lab` | Gerente de calidad de análisis y laboratorio |
+| `patricia@demo.lab` | Jefa de laboratorio |
+| `mario@demo.lab` | Gerente de calidad de muestreo |
+| `diana@demo.lab` | Gerente de calidad de documentación ISO |
+| `auditor@demo.lab` | Auditor externo (solo consulta) |
 
 Para producción: `npm run build` y luego `npm start -w server`; el servidor entrega también la app web.
 
@@ -82,5 +101,5 @@ Las pruebas del servidor **borran y recrean** la base indicada en `TEST_DATABASE
   (inflamabilidad, reactividad, preparación de soluciones, horno, temperatura y humedad).
 - Sello de tiempo NOM-151 con un PSC (la tabla `seal_timestamps` ya existe).
 - Copia de los sellos en almacenamiento WORM.
-- Editor de plantillas con aprobación de calidad, catálogos de reactivos, equipos y muestras ligados por ID.
+- Catálogos de reactivos, equipos y muestras ligados por ID.
 - Exportar a PDF para auditoría y paquete de validación (17025, 7.11.2).

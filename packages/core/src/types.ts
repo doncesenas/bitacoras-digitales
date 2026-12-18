@@ -83,7 +83,7 @@ export interface SectionDef {
   table?: TableDef;
 }
 
-export type Role = 'analista' | 'supervisor' | 'calidad' | 'auditor' | 'admin';
+export type Role = 'analista' | 'gerente_area' | 'calidad' | 'jefe' | 'calidad_documental' | 'auditor' | 'admin';
 
 export interface TemplateDef {
   /** Código base de la bitácora (el folio de cada libro se agrega al crear el libro). */

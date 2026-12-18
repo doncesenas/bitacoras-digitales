@@ -103,7 +103,7 @@ d('candado de registros', () => {
     await expect(pool.query(`truncate record_versions cascade`)).rejects.toThrow(/inmutable/);
   });
 
-  it('el supervisor firma la revisión', async () => {
+  it('el gerente de área firma la revisión', async () => {
     const r = await call(sergio, 'POST', `/api/records/${recordId}/signatures`, { meaning: 'Revisó', pin: '1234' });
     expect(r.statusCode).toBe(200);
     const analistaRevisa = await call(ana, 'POST', `/api/records/${recordId}/signatures`, { meaning: 'Revisó', pin: '1234' });
@@ -125,7 +125,7 @@ d('candado de registros', () => {
     expect(r.json().error).toMatch(/sellado/);
   });
 
-  it('una enmienda exige la aprobación de un supervisor y no borra el original', async () => {
+  it('una enmienda exige la aprobación de un revisor del área y no borra el original', async () => {
     const sinAprobador = await call(ana, 'POST', `/api/records/${recordId}/amendments`, {
       data: phData(98.3), reason: 'Se confirmó con el registro del equipo que la pendiente fue 98.3 %',
       pin: '1234', approverEmail: 'luis@demo.lab', approverPin: '1234',
