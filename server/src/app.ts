@@ -29,10 +29,12 @@ declare module '@fastify/jwt' {
 /** Diferencia máxima tolerada entre la hora del dispositivo y la del servidor. */
 const DEVICE_CLOCK_TOLERANCE_MS = 60 * 60 * 1000;
 
+const valueSchema = z.union([z.number(), z.string().max(2000), z.boolean(), z.null()]);
 const recordDataSchema = z.object({
-  fields: z.record(z.union([z.number(), z.string(), z.boolean(), z.null()])),
+  fields: z.record(z.string(), valueSchema),
   tables: z.record(
-    z.array(z.object({ rowId: z.string().min(1), values: z.record(z.union([z.number(), z.string(), z.boolean(), z.null()])) })),
+    z.string(),
+    z.array(z.object({ rowId: z.string().min(1).max(64), values: z.record(z.string(), valueSchema) })).max(500),
   ),
 });
 
@@ -98,7 +100,7 @@ export function buildApp({ pool, jwtSecret, logger = false }: AppOptions) {
   // ---------------------------------------------------------------- sesión
 
   app.post('/api/login', async (req) => {
-    const body = z.object({ email: z.string().email(), pin: pinSchema }).parse(req.body);
+    const body = z.object({ email: z.email(), pin: pinSchema }).parse(req.body);
     const u = (await pool.query('select * from users where lower(email) = lower($1) and active', [body.email])).rows[0];
     if (!u || !(await bcrypt.compare(body.pin, u.pin_hash))) throw new HttpError(401, 'Correo o PIN incorrecto');
     const token = app.jwt.sign({ sub: u.id, org: u.org_id, role: u.role, name: u.name });
@@ -130,7 +132,7 @@ export function buildApp({ pool, jwtSecret, logger = false }: AppOptions) {
   });
 
   app.get('/api/logbooks/:id/records', { preHandler: auth }, async (req) => {
-    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+    const { id } = z.object({ id: z.uuid() }).parse(req.params);
     const { rows } = await pool.query(
       `select rc.id, rc.folio, rc.record_day, rc.created_at, rc.complies, rc.changes, rc.sealed, rc.signatures,
               rc.data_version, rc.data_kind, u.name as created_by_name, u.initials as created_by_initials
@@ -147,10 +149,10 @@ export function buildApp({ pool, jwtSecret, logger = false }: AppOptions) {
   app.post('/api/records', { preHandler: auth }, async (req, reply) => {
     const body = z
       .object({
-        id: z.string().uuid(),
-        logbookId: z.string().uuid(),
+        id: z.uuid(),
+        logbookId: z.uuid(),
         data: recordDataSchema,
-        deviceTime: z.string().datetime().optional(),
+        deviceTime: z.iso.datetime().optional(),
         pin: pinSchema,
       })
       .parse(req.body);
@@ -183,7 +185,7 @@ export function buildApp({ pool, jwtSecret, logger = false }: AppOptions) {
   });
 
   app.get('/api/records/:id', { preHandler: auth }, async (req) => {
-    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+    const { id } = z.object({ id: z.uuid() }).parse(req.params);
     const current = (await pool.query(
       `select rc.*, l.code as logbook_code, l.title as logbook_title, t.definition
          from record_current rc join logbooks l on l.id = rc.logbook_id join templates t on t.id = l.template_id
@@ -204,7 +206,7 @@ export function buildApp({ pool, jwtSecret, logger = false }: AppOptions) {
 
   /** Corrección del mismo día: guarda una versión nueva con motivo; la anterior sigue visible. */
   app.post('/api/records/:id/corrections', { preHandler: auth }, async (req) => {
-    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+    const { id } = z.object({ id: z.uuid() }).parse(req.params);
     const body = z.object({ data: recordDataSchema, reason: z.string().trim().min(3), pin: pinSchema }).parse(req.body);
     return withTx(pool, async (c) => {
       await checkPin(c, req.user.sub, body.pin);
@@ -221,7 +223,7 @@ export function buildApp({ pool, jwtSecret, logger = false }: AppOptions) {
 
   /** Firma de captura o de revisión. No cambia datos; firma la versión vigente. */
   app.post('/api/records/:id/signatures', { preHandler: auth }, async (req) => {
-    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+    const { id } = z.object({ id: z.uuid() }).parse(req.params);
     const body = z.object({ meaning: z.enum(['Realizó', 'Revisó', 'Aprobó']), pin: pinSchema }).parse(req.body);
     if (body.meaning !== 'Realizó' && !['supervisor', 'calidad'].includes(req.user.role))
       throw new HttpError(403, 'Solo un supervisor o calidad puede revisar o aprobar');
@@ -241,13 +243,13 @@ export function buildApp({ pool, jwtSecret, logger = false }: AppOptions) {
    * momento un supervisor o responsable de calidad con su propio PIN.
    */
   app.post('/api/records/:id/amendments', { preHandler: auth }, async (req) => {
-    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+    const { id } = z.object({ id: z.uuid() }).parse(req.params);
     const body = z
       .object({
         data: recordDataSchema,
         reason: z.string().trim().min(10),
         pin: pinSchema,
-        approverEmail: z.string().email(),
+        approverEmail: z.email(),
         approverPin: pinSchema,
       })
       .parse(req.body);
@@ -274,9 +276,9 @@ export function buildApp({ pool, jwtSecret, logger = false }: AppOptions) {
     const q = z
       .object({
         q: z.string().trim().optional(),
-        from: z.string().date().optional(),
-        to: z.string().date().optional(),
-        logbookId: z.string().uuid().optional(),
+        from: z.iso.date().optional(),
+        to: z.iso.date().optional(),
+        logbookId: z.uuid().optional(),
         complies: z.enum(['true', 'false']).optional(),
       })
       .parse(req.query);
